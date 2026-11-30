@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Alert,
   Keyboard,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,24 +10,22 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { useRouter } from 'expo-router';
 
 import CategoryCard from '@/components/CategoryCard';
 import { CampusColors as C } from '@/constants/campus';
 import { categories, type Category } from '@/data/categories';
 
 export default function HomeScreen() {
+  const router = useRouter();
+
   // Controlled search input (A2). Data is NOT filtered — only a preview is shown.
   const [searchQuery, setSearchQuery] = useState('');
   const clearSearch = () => setSearchQuery('');
 
-  // A2: no navigation yet — tapping a category shows an alert with its name.
+  // A3: category tap navigates to the single dynamic route /category/[id].
   const handleCategoryPress = (category: Category) => {
-    const message = `You selected ${category.name}. Category pages are coming next!`;
-    if (Platform.OS === 'web') {
-      window.alert(message); // Alert.alert does nothing on web
-    } else {
-      Alert.alert(category.name, message);
-    }
+    router.push({ pathname: '/category/[id]', params: { id: category.id } });
   };
 
   return (

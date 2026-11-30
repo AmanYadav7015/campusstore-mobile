@@ -19,5 +19,6 @@ npx expo lint         # lint
 | --- | --- |
 | assignment-1 | Static Home: header (name, tagline, campus location in a `flexDirection: 'row'`), search `TextInput`, `ScrollView` with a "Shop by Category" title and intro text, `StyleSheet.create`, `SafeAreaView`. |
 | assignment-2 | Controlled search (`useState`, `value`/`onChangeText`), clear button only when the input isn't empty, "Searching for: …" preview, typed `Category` data, reusable `CategoryCard` with an `onPress` callback, 3-column `flexWrap` grid from `categories.map`. |
+| assignment-3 | Root `Stack` + `(tabs)` NativeTabs (Home / Explore), dynamic `category/[id].tsx`, `router.push` with params, typed `useLocalSearchParams`, `categories.find`, `category?.name ?? 'Category'` title, "Category not found" for bad IDs. |
 
-_Current milestone: **assignment-2**. The full README (navigation flow, folder tree, models, test scenarios, screenshots) arrives with assignment-5._
+_Current milestone: **assignment-3**. The full README (navigation flow, folder tree, models, test scenarios, screenshots) arrives with assignment-5._

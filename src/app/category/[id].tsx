@@ -2,8 +2,11 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
+import ProductCard from '@/components/ProductCard';
 import { CampusColors as C } from '@/constants/campus';
 import { categories } from '@/data/categories';
+import { products } from '@/data/products';
+import { showCartComingSoon } from '@/utils/cart-alert';
 
 export default function CategoryScreen() {
   const router = useRouter();
@@ -11,28 +14,22 @@ export default function CategoryScreen() {
   // Typed route param from /category/[id]
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  // find → ONE category, or undefined if the ID is unknown
+  // find → ONE category (or undefined); filter → MANY products (possibly [])
   const category = categories.find((item) => item.id === id);
+  const categoryProducts = products.filter((product) => product.categoryId === id);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-  return (
-    <ScrollView
-      style={styles.screen}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.container}
-    >
-      <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
-
-      {category ? (
-        <View style={styles.card}>
-          <Text style={styles.emoji}>🛍️</Text>
-          <Text style={styles.title}>{category.name}</Text>
-          <Text style={styles.idText}>Category ID: {category.id}</Text>
-          <Text style={styles.text}>Products coming next!</Text>
-        </View>
-      ) : (
-        <View style={[styles.card, styles.notFoundCard]}>
+  // Unknown category ID
+  if (!category) {
+    return (
+      <ScrollView
+        style={styles.screen}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.centered}
+      >
+        <Stack.Screen options={{ title: 'Category' }} />
+        <View style={styles.notFoundCard}>
           <Text style={styles.emoji}>🧭</Text>
           <Text style={styles.notFoundTitle}>Category not found</Text>
           <Text style={styles.text}>
@@ -42,7 +39,28 @@ export default function CategoryScreen() {
             <Text style={styles.backButtonText}>← Back to Home</Text>
           </Pressable>
         </View>
-      )}
+      </ScrollView>
+    );
+  }
+
+  // A4: ScrollView + map (FlatList comes in A5)
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={styles.content}
+    >
+      <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
+      <Text style={styles.title}>{category.name}</Text>
+      <Text style={styles.count}>{categoryProducts.length} items available on campus</Text>
+
+      <View style={styles.grid}>
+        {categoryProducts.map((product) => (
+          <View key={product.id} style={styles.cell}>
+            <ProductCard product={product} onAdd={showCartComingSoon} />
+          </View>
+        ))}
+      </View>
     </ScrollView>
   );
 }
@@ -52,36 +70,53 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.background,
   },
-  container: {
+  content: {
+    padding: 12,
+    paddingBottom: 40,
+  },
+  centered: {
     flexGrow: 1,
     justifyContent: 'center',
     padding: 24,
-  },
-  card: {
-    alignItems: 'center',
-    backgroundColor: C.white,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: C.border,
-    padding: 28,
-  },
-  notFoundCard: {
-    backgroundColor: C.dangerSoft,
-    borderColor: '#FECACA',
-  },
-  emoji: {
-    fontSize: 48,
   },
   title: {
     fontSize: 24,
     fontWeight: '900',
     color: C.text,
-    marginTop: 12,
+    paddingHorizontal: 4,
   },
-  idText: {
-    fontSize: 13,
+  count: {
+    fontSize: 14,
     color: C.textMuted,
     marginTop: 4,
+    marginBottom: 14,
+    paddingHorizontal: 4,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 12,
+  },
+  cell: {
+    width: '50%',
+    paddingHorizontal: 6,
+  },
+  notFoundCard: {
+    alignItems: 'center',
+    backgroundColor: C.dangerSoft,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    padding: 28,
+  },
+  emoji: {
+    fontSize: 48,
+  },
+  notFoundTitle: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: C.danger,
+    marginTop: 12,
   },
   text: {
     fontSize: 15,
@@ -89,12 +124,6 @@ const styles = StyleSheet.create({
     color: C.textMuted,
     textAlign: 'center',
     marginTop: 8,
-  },
-  notFoundTitle: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: C.danger,
-    marginTop: 12,
   },
   backButton: {
     marginTop: 18,

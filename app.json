@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "quick-kart",
-    "slug": "quick-kart",
+    "name": "CampusStore",
+    "slug": "campusstore-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "quickkart",
-    "userInterfaceStyle": "automatic",
+    "scheme": "campusstore",
+    "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon"
     },
@@ -20,7 +20,7 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server",
+      "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [

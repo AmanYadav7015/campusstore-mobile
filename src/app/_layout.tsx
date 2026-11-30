@@ -1,20 +1,15 @@
-import { StyleSheet, Text, View } from "react-native";
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 
-import { useColorScheme } from "react-native";
+import { AnimatedSplashOverlay } from '@/components/animated-icon';
 
-import { Stack, DarkTheme, DefaultTheme, ThemeProvider } from "expo-router";
-import { AnimatedSplashOverlay } from "@/components/animated-icon";
-
-const RootLayout = () => {
-  const colorScheme = useColorScheme();
+// Root Stack containing the (tabs) group. More screens are added in later milestones.
+export default function RootLayout() {
   return (
-    <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={DefaultTheme}>
       <AnimatedSplashOverlay />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(tabs)"  />
+      <Stack>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack>
     </ThemeProvider>
   );
-};
-
-export default RootLayout;
+}

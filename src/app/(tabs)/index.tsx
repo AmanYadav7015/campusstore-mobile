@@ -1,105 +1,180 @@
 import React, { useState } from 'react';
 import {
+  FlatList,
   Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
+import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 
 import CategoryCard from '@/components/CategoryCard';
+import ProductCard from '@/components/ProductCard';
+import PromoBanner from '@/components/PromoBanner';
 import { CampusColors as C } from '@/constants/campus';
+import { banners, type Banner } from '@/data/banners';
 import { categories, type Category } from '@/data/categories';
+import { bestsellerIds, products } from '@/data/products';
+import { showCartComingSoon } from '@/utils/cart-alert';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const bannerWidth = Math.min(width, 520) - 56;
 
   // Controlled search input (A2). Data is NOT filtered — only a preview is shown.
   const [searchQuery, setSearchQuery] = useState('');
   const clearSearch = () => setSearchQuery('');
 
+  const bestsellers = products.filter((product) => bestsellerIds.includes(product.id));
+
   // A3: category tap navigates to the single dynamic route /category/[id].
-  const handleCategoryPress = (category: Category) => {
-    router.push({ pathname: '/category/[id]', params: { id: category.id } });
+  const openCategory = (id: string) => {
+    router.push({ pathname: '/category/[id]', params: { id } });
   };
+  const handleCategoryPress = (category: Category) => openCategory(category.id);
+  const handleBannerPress = (banner: Banner) => openCategory(banner.categoryId);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <StatusBar style="light" />
-
-      {/* HEADER */}
-      <View style={styles.header}>
-        <View style={styles.topRow}>
-          <View style={styles.brandBlock}>
-            <Text style={styles.brand}>CAMPUSSTORE</Text>
-            <Text style={styles.deliveryTime}>⚡ 15 minutes</Text>
-            <Text style={styles.tagline}>Ready for your next class</Text>
-          </View>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarEmoji}>🎓</Text>
-          </View>
-        </View>
-
-        <View style={styles.locationRow}>
-          <Text style={styles.locationIcon}>📍</Text>
-          <View style={styles.locationDetails}>
-            <Text style={styles.locationTitle}>Hostel Block C ▾</Text>
-            <Text style={styles.locationSubtitle}>North Campus · Library Gate pickup</Text>
-          </View>
-        </View>
-
-        {/* SEARCH */}
-        <View style={styles.searchContainer}>
-          <Text style={styles.searchIcon}>🔍</Text>
-          <TextInput
-            style={styles.searchInput}
-            placeholder='Search "notebook", "noodles", "bottle"...'
-            placeholderTextColor="#94A3B8"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-            accessibilityLabel="Search campus essentials"
-            onSubmitEditing={() => Keyboard.dismiss()}
-          />
-          {searchQuery.length > 0 && (
-            <Pressable
-              onPress={clearSearch}
-              style={styles.clearButton}
-              accessibilityRole="button"
-              accessibilityLabel="Clear search"
-            >
-              <Text style={styles.clearText}>✕</Text>
-            </Pressable>
-          )}
-        </View>
-        {searchQuery.trim().length > 0 && (
-          <Text style={styles.searchPreview}>Searching for: {searchQuery.trim()}</Text>
-        )}
-      </View>
-
-      {/* SCROLLABLE CONTENT */}
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        stickyHeaderIndices={[1]}
       >
-        <Text style={styles.sectionTitle}>Shop by Category</Text>
-        <Text style={styles.sectionIntro}>
-          Everything you need between lectures, labs and late-night study sessions.
-        </Text>
-        <View style={styles.categoryGrid}>
-          {categories.map((category) => (
-            <View key={category.id} style={styles.categoryWrapper}>
-              <CategoryCard category={category} onPress={handleCategoryPress} />
+        {/* 0 — HEADER */}
+        <View style={styles.header}>
+          <View style={styles.topRow}>
+            <View style={styles.brandBlock}>
+              <Text style={styles.brand}>CAMPUSSTORE</Text>
+              <Text style={styles.deliveryTime}>⚡ 15 minutes</Text>
+              <Text style={styles.tagline}>Ready for your next class</Text>
             </View>
-          ))}
+            <View style={styles.avatar}>
+              <Text style={styles.avatarEmoji}>🎓</Text>
+            </View>
+          </View>
+
+          <View style={styles.locationRow}>
+            <Text style={styles.locationIcon}>📍</Text>
+            <View style={styles.locationDetails}>
+              <Text style={styles.locationTitle}>Hostel Block C ▾</Text>
+              <Text style={styles.locationSubtitle}>North Campus · Library Gate pickup</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* 1 — SEARCH (sticks to the top while scrolling) */}
+        <View style={styles.searchSection}>
+          <View style={styles.searchContainer}>
+            <Text style={styles.searchIcon}>🔍</Text>
+            <TextInput
+              style={styles.searchInput}
+              placeholder='Search "notebook", "noodles", "bottle"...'
+              placeholderTextColor="#94A3B8"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+              accessibilityLabel="Search campus essentials"
+              onSubmitEditing={() => Keyboard.dismiss()}
+            />
+            {searchQuery.length > 0 && (
+              <Pressable
+                onPress={clearSearch}
+                style={styles.clearButton}
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+              >
+                <Text style={styles.clearText}>✕</Text>
+              </Pressable>
+            )}
+          </View>
+          {searchQuery.trim().length > 0 && (
+            <Text style={styles.searchPreview}>Searching for: {searchQuery.trim()}</Text>
+          )}
+        </View>
+
+        {/* 2 — BODY */}
+        <View>
+          {/* Promo banners */}
+          <Animated.View entering={FadeInDown.duration(500)}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={bannerWidth + 12}
+              decelerationRate="fast"
+              contentContainerStyle={styles.bannerRow}
+            >
+              {banners.map((banner) => (
+                <PromoBanner
+                  key={banner.id}
+                  banner={banner}
+                  width={bannerWidth}
+                  onPress={handleBannerPress}
+                />
+              ))}
+            </ScrollView>
+          </Animated.View>
+
+          {/* Categories */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Shop by Category</Text>
+            <Text style={styles.sectionIntro}>
+              Everything you need between lectures, labs and late-night study sessions.
+            </Text>
+            <View style={styles.categoryGrid}>
+              {categories.map((category, index) => (
+                <Animated.View
+                  key={category.id}
+                  style={styles.categoryWrapper}
+                  entering={FadeInDown.delay(150 + index * 70).duration(450)}
+                >
+                  <CategoryCard category={category} onPress={handleCategoryPress} />
+                </Animated.View>
+              ))}
+            </View>
+          </View>
+
+          {/* Bestsellers */}
+          <View style={styles.section}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>🔥 Campus Bestsellers</Text>
+            </View>
+            <FlatList
+              data={bestsellers}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(item) => item.id}
+              contentContainerStyle={styles.bestsellerRow}
+              renderItem={({ item, index }) => (
+                <Animated.View
+                  style={styles.bestsellerCell}
+                  entering={FadeInRight.delay(300 + index * 80).duration(450)}
+                >
+                  <ProductCard product={item} onAdd={showCartComingSoon} />
+                </Animated.View>
+              )}
+            />
+          </View>
+
+          {/* Footer figure */}
+          <View style={styles.footer}>
+            <Text style={styles.footerFigure}>🎒 📚 ☕</Text>
+            <Text style={styles.footerTitle}>Study hard, snack harder.</Text>
+            <Text style={styles.footerText}>Made for campus life · CampusStore</Text>
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -111,11 +186,20 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.primary,
   },
+  scrollView: {
+    flex: 1,
+    backgroundColor: C.background,
+  },
+  scrollContent: {
+    paddingBottom: 32,
+  },
+
+  // HEADER
   header: {
     backgroundColor: C.primary,
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: 16,
+    paddingBottom: 18,
   },
   topRow: {
     flexDirection: 'row',
@@ -150,6 +234,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: 12,
+    borderWidth: 3,
+    borderColor: 'rgba(255,255,255,0.35)',
   },
   avatarEmoji: {
     fontSize: 24,
@@ -179,6 +265,15 @@ const styles = StyleSheet.create({
     color: '#C7D2FE',
     marginTop: 1,
   },
+
+  // SEARCH
+  searchSection: {
+    backgroundColor: C.primary,
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+    borderBottomLeftRadius: 22,
+    borderBottomRightRadius: 22,
+  },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -186,7 +281,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 14,
     height: 50,
-    marginTop: 14,
   },
   searchIcon: {
     fontSize: 17,
@@ -213,20 +307,27 @@ const styles = StyleSheet.create({
     marginTop: 10,
     marginLeft: 4,
   },
-  scrollView: {
-    flex: 1,
-    backgroundColor: C.background,
+
+  // BANNERS
+  bannerRow: {
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    gap: 12,
   },
-  scrollContent: {
-    paddingHorizontal: 14,
-    paddingTop: 20,
-    paddingBottom: 32,
+
+  // SECTIONS
+  section: {
+    paddingTop: 24,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   sectionTitle: {
     fontSize: 20,
     fontWeight: '800',
     color: C.text,
-    paddingHorizontal: 6,
+    paddingHorizontal: 20,
   },
   sectionIntro: {
     fontSize: 14,
@@ -234,15 +335,50 @@ const styles = StyleSheet.create({
     color: C.textMuted,
     marginTop: 4,
     marginBottom: 14,
-    paddingHorizontal: 6,
+    paddingHorizontal: 20,
   },
   categoryGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     rowGap: 18,
+    paddingHorizontal: 14,
   },
   categoryWrapper: {
     width: '33.3333%',
     paddingHorizontal: 6,
+  },
+  bestsellerRow: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 6,
+    gap: 12,
+  },
+  bestsellerCell: {
+    width: 158,
+  },
+
+  // FOOTER
+  footer: {
+    alignItems: 'center',
+    marginTop: 32,
+    marginHorizontal: 16,
+    paddingVertical: 24,
+    borderRadius: 20,
+    backgroundColor: C.primarySoft,
+  },
+  footerFigure: {
+    fontSize: 34,
+    letterSpacing: 4,
+  },
+  footerTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: C.primaryDark,
+    marginTop: 8,
+  },
+  footerText: {
+    fontSize: 12,
+    color: C.textMuted,
+    marginTop: 4,
   },
 });

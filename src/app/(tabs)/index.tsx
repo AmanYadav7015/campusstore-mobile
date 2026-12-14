@@ -21,9 +21,10 @@ import PromoBanner from '@/components/PromoBanner';
 import StateMessage from '@/components/StateMessage';
 import { banners, type Banner } from '@/constants/banners';
 import { CampusColors as C } from '@/constants/campus';
-import { bestsellerIds, products } from '@/data/products';
 import type { Category } from '@/types/category';
+import type { Product } from '@/types/product';
 import { showCartComingSoon } from '@/utils/cart-alert';
+import { CATEGORY_COLUMNS, PRODUCT_COLUMNS, toCategory, toProduct } from '@/utils/normalize';
 import { supabase, SUPABASE_NOT_CONFIGURED } from '../../../utils/supabase';
 
 export default function HomeScreen() {
@@ -35,34 +36,50 @@ export default function HomeScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const clearSearch = () => setSearchQuery('');
 
-  // A9: categories now come from Supabase instead of a local array.
+  // Categories (A9) and bestseller products (A10) both come from Supabase.
   const [categoryList, setCategoryList] = useState<Category[]>([]);
+  const [bestsellers, setBestsellers] = useState<Product[]>([]);
   // Missing .env → show the configuration error straight away, no request.
   const [loading, setLoading] = useState(supabase !== null);
   const [error, setError] = useState(supabase ? '' : SUPABASE_NOT_CONFIGURED);
+  const [bestsellerError, setBestsellerError] = useState('');
   const [reloadKey, setReloadKey] = useState(0); // bump to fetch again after an error
 
   useEffect(() => {
     if (!supabase) return;
+    const client = supabase;
 
     // Ignore a response that arrives after this screen unmounted / re-ran.
     let active = true;
 
-    supabase
-      .from('category')
-      .select('id,name,image')
-      .order('id', { ascending: true })
-      .then(({ data, error: requestError }) => {
+    // Two independent requests → run them together with Promise.all.
+    Promise.all([
+      client.from('category').select(CATEGORY_COLUMNS).order('id', { ascending: true }),
+      client
+        .from('products')
+        .select(PRODUCT_COLUMNS)
+        .eq('is_bestseller', true)
+        .order('price', { ascending: true }),
+    ])
+      .then(([categoryResult, bestsellerResult]) => {
         if (!active) return;
-        if (requestError) {
-          setError(requestError.message);
+        if (categoryResult.error) {
+          setError(categoryResult.error.message);
           setCategoryList([]);
         } else {
-          // bigint id → string, so it can be used as a route param.
-          setCategoryList(
-            (data ?? []).map((row) => ({ id: String(row.id), name: row.name, image: row.image })),
-          );
+          setCategoryList((categoryResult.data ?? []).map(toCategory)); // ids → strings
         }
+        if (bestsellerResult.error) {
+          setBestsellerError(bestsellerResult.error.message);
+          setBestsellers([]);
+        } else {
+          setBestsellers((bestsellerResult.data ?? []).map(toProduct)); // price → number
+        }
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : 'Network request failed');
         setLoading(false);
       });
 
@@ -74,11 +91,9 @@ export default function HomeScreen() {
   const retry = () => {
     setLoading(true);
     setError('');
+    setBestsellerError('');
     setReloadKey((key) => key + 1);
   };
-
-  // A9 checkpoint: bestsellers still use the local product array (goes live in A10).
-  const bestsellers = products.filter((product) => bestsellerIds.includes(product.id));
 
   // A3: category tap navigates to the single dynamic route /category/[id].
   const openCategory = (id: string) => {
@@ -218,6 +233,12 @@ export default function HomeScreen() {
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionTitle}>🔥 Campus Bestsellers</Text>
             </View>
+            {!loading && !error && !!bestsellerError && (
+              <Text style={styles.inlineError}>Couldn&apos;t load bestsellers: {bestsellerError}</Text>
+            )}
+            {!loading && !error && !bestsellerError && bestsellers.length === 0 && (
+              <Text style={styles.inlineNote}>No bestsellers picked yet.</Text>
+            )}
             <FlatList
               data={bestsellers}
               horizontal
@@ -421,6 +442,18 @@ const styles = StyleSheet.create({
   },
   bestsellerCell: {
     width: 158,
+  },
+  inlineError: {
+    fontSize: 13,
+    color: C.danger,
+    paddingHorizontal: 20,
+    marginTop: 8,
+  },
+  inlineNote: {
+    fontSize: 13,
+    color: C.textMuted,
+    paddingHorizontal: 20,
+    marginTop: 8,
   },
 
   // FOOTER

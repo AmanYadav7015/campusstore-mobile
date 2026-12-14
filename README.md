@@ -2,7 +2,9 @@
 
 A mobile campus-essentials **browsing** app built with Expo + React Native + Expo Router.
 Students can browse stationery, late-night snacks, study gear, bottles and hostel-room
-essentials. There is no cart or checkout: the **ADD** button only shows a placeholder alert.
+essentials. Since Assignment 10 the whole catalogue lives in a **Supabase (PostgreSQL)** database
+and is read through a secure, read-only API. There is no cart or checkout: the **ADD** button only
+shows a placeholder alert and writes nothing to the database.
 
 <p align="center">
   <img src="docs/screenshots/home.png" width="260" alt="Home screen" />
@@ -13,7 +15,8 @@ essentials. There is no cart or checkout: the **ADD** button only shows a placeh
 
 ```bash
 npm install
-npx expo start        # press i / a / w for iOS, Android or web
+cp .env.example .env  # then fill in your Supabase URL + publishable key (see "Connect the app" below)
+npx expo start -c     # press i / a / w for iOS, Android or web
 npx tsc --noEmit      # typecheck
 npx expo lint         # lint
 ```
@@ -37,6 +40,7 @@ npx expo lint         # lint
 | assignment-7 | `database/seed.sql`: 6 original campus categories + 33 products batch-inserted with category IDs **resolved by name** (never assumed), plus 1 product (Laundry Basket) added by hand in Table Editor. Re-runnable without duplicates. `database/queries.sql`: list all, filter by category, `ILIKE` search, price filter + sort, `JOIN`, `COUNT … GROUP BY` with `LEFT JOIN`, and a targeted `UPDATE … RETURNING`. |
 | assignment-8 | Read-only public Data API. `database/permissions.sql`: revoke everything, `GRANT SELECT` only to `anon`/`authenticated`, RLS `SELECT` policies (all categories; products where `is_available = true`), no write policies, plus verification queries. Postman collection in `database/postman/` (publishable key only); 22/22 assertions pass, guest PATCH/POST/DELETE are denied with `401 / 42501`, and toggling `is_available` hides and restores a product. |
 | assignment-9 | `@supabase/supabase-js` installed with `npx expo install`. Root `utils/supabase.ts` builds the client from `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_KEY`, or `null` when missing, so screens show a readable message instead of crashing. `.env.example` has blank values, and `.env` is git-ignored. `Category` type moved to `src/types/category.ts`. **Home fetches categories live** (`useEffect` once per mount, explicit `select('id,name,image')`, ids → strings, an `active` flag guards stale responses). It shows loading, error with **Try again**, and empty states using a reusable `StateMessage`. Banners link by category *name*. **Checkpoint:** the category screen, Explore and Bestsellers still use temporary local arrays whose ids are aligned with the real DB ids (7–12); A10 removes them. |
+| assignment-10 | Live product catalogue. `Product` moved to `src/types/product.ts` with `category_id`. `category/[id].tsx` reads the route id and runs `Promise.all` of `category … eq('id').maybeSingle()` and `products … eq('category_id')`, both filtered on the server. It re-fetches when the id changes and ignores stale responses. It has four distinct states: loading, request error (with retry), *Category not found* (unknown or non-numeric id) and a valid empty category. Ids are normalised to strings and price with `Number()` (`src/utils/normalize.ts`). The odd-count grid gets a **layout-only spacer cell**, which is never sent to the DB and is excluded from the header count. Home bestsellers (`is_bestseller`) and Explore counts (`products(count)`) are live too. **`src/data/` deleted**, so every category and product now comes from Supabase. ADD is still only an alert. |
 
 ### Schema: one category → many products
 
@@ -125,15 +129,37 @@ fine for the publishable key because the database only lets it read (A8).
 ```text
 Root Stack (src/app/_layout.tsx)
  ├─ (tabs)  ── NativeTabs (src/app/(tabs)/_layout.tsx)
- │    ├─ Home    /          → categories.map → CategoryCard onPress
- │    │                       → router.push({ pathname: '/category/[id]', params: { id } })
- │    └─ Explore /explore   → category list with product counts → same push
+ │    ├─ Home    /          → Supabase: category + bestseller products (Promise.all)
+ │    │                       → categoryList.map → CategoryCard onPress
+ │    │                       → router.push({ pathname: '/category/[id]', params: { id } })   id = "7"
+ │    └─ Explore /explore   → Supabase: category with products(count) → same push
  └─ category/[id]           → useLocalSearchParams<{ id: string }>()
-        ├─ categories.find(...)  undefined → "Category not found" view
-        └─ products.filter(...)  → FlatList of ProductCard (or ListEmptyComponent)
+        ├─ id not digits                       → "Category not found" (no request)
+        ├─ Promise.all([
+        │    category.eq('id', id).maybeSingle(),
+        │    products.eq('category_id', id) ])
+        ├─ request error                       → error box + Try again
+        ├─ category = null                     → "Category not found"
+        └─ category found                      → FlatList of ProductCard (or ListEmptyComponent)
 ```
 
 The category screen opens on the root Stack, above the tabs, so the native Back button returns to Home.
+
+### Architecture (A10)
+
+```text
+React Native screens ──► utils/supabase.ts (createClient, publishable key)
+        │                         │  HTTPS  /rest/v1/category, /rest/v1/products
+        │                         ▼
+        │                 Supabase Data API (PostgREST)
+        │                         │  runs as role "anon"
+        │                         ▼
+        │          GRANT SELECT only  →  RLS SELECT policies
+        │                         ▼
+        │                 PostgreSQL: category ──< products
+        ▼
+ normalize (id → string, price → number) → useState → CategoryCard / ProductCard
+```
 
 ## Folder tree
 
@@ -153,32 +179,49 @@ src/
     PromoBanner.tsx
     app-tabs.tsx         # native tabs
     app-tabs.web.tsx     # bottom tab bar for web
+    StateMessage.tsx     # shared loading / error / empty box
   constants/
     campus.ts            # shared colours
-  data/
-    categories.ts
-    products.ts
-    banners.ts
+    banners.ts           # promo banners (UI content, link to categories by name)
+  types/
+    category.ts          # Category { id, name, image }
+    product.ts           # Product { id, name, image, category_id, quantity, price }
   utils/
     cart-alert.ts        # ADD placeholder alert (Alert.alert / window.alert on web)
+    normalize.ts         # DB row → app type (ids → strings, price → number)
+utils/
+  supabase.ts            # Supabase client from EXPO_PUBLIC_* env vars (or null)
+database/
+  schema.sql             # A6 tables, constraints, RLS
+  constraint-tests.sql   # A6 rejected-insert tests
+  seed.sql               # A7 catalogue
+  queries.sql            # A7 SQL exercises
+  permissions.sql        # A8 grants + policies
+  postman/               # A8 collection + example environment (no keys)
+  evidence/              # query results, API test output, dashboard screenshots
+.env.example             # blank EXPO_PUBLIC_SUPABASE_URL / _KEY
 ```
+
+`src/data/` (the old local arrays) was deleted in A10.
 
 ## TypeScript models
 
 ```ts
+// src/types/category.ts
 export type Category = {
-  id: string;      // slug, e.g. 'stationery' — used in /category/[id]
+  id: string;      // DB bigint as a string, e.g. "7" (route params are strings)
   name: string;
   image: string;
 };
 
+// src/types/product.ts
 export type Product = {
   id: string;
-  categoryId: string; // must equal a Category.id
   name: string;
-  price: number;      // number in data, "₹" added in the UI
-  quantity: string;   // pack size, e.g. "Pack of 5"
   image: string;
+  category_id: string; // = Category.id (replaces the old local categoryId)
+  quantity: string;    // pack size, e.g. "Pack of 5"
+  price: number;       // numeric(10,2) → Number(); "₹" added in the UI
 };
 ```
 
@@ -199,7 +242,44 @@ export type Product = {
 | 11 | Switch between Home and Explore tabs | Tabs work; the category screen hides the tab bar (it's on the root Stack) |
 | 12 | Turn off network | Image areas show the item's first letter instead of a blank box |
 
+### A10 live-catalogue tests (all run against my Supabase project)
+
+| # | Steps | Expected | Result |
+| --- | --- | --- | --- |
+| 13 | Open every category from Home | Only rows with that `category_id` appear; header count is the real count | ✅ 7 / 8 / 6 / 6 / 7 / 0 |
+| 14 | Open **Stationery** (7 items) | Last row has one half-width card + an invisible spacer; header says 7 items | ✅ [a10-odd-grid.png](docs/screenshots/week3/a10-odd-grid.png) |
+| 15 | Open **Lab Kits** | "Nothing here yet" (valid category, 0 products) | ✅ [a10-empty-category.png](docs/screenshots/week3/a10-empty-category.png) |
+| 16 | Open `/category/999` and `/category/abc` | "Category not found", no crash; `abc` sends no request | ✅ [a10-not-found.png](docs/screenshots/week3/a10-not-found.png) |
+| 17 | Insert *Safety Goggles (test row)* into Lab Kits in the DB, reopen Lab Kits | New product shows, "1 item" | ✅ [a10-new-product.png](docs/screenshots/week3/a10-new-product.png), then the test row was deleted |
+| 18 | Change Blue Gel Pens price 50 → 55 in the DB, reopen Stationery | Card shows ₹55 | ✅ [a10-price-update.png](docs/screenshots/week3/a10-price-update.png), then set back to 50 |
+| 19 | Home bestsellers | 7 products with `is_bestseller = true`, cheapest first | ✅ [a10-home-bestsellers.png](docs/screenshots/week3/a10-home-bestsellers.png) |
+| 20 | Explore tab | Counts come from `products(count)`: 6 categories, 34 products | ✅ [a10-explore.png](docs/screenshots/week3/a10-explore.png) |
+| 21 | Category → Back → another category | Each screen shows only its own data, Back returns to Home, search text kept | ✅ (demo) |
+| 22 | ADD on any card | Product-specific "Cart coming soon" alert; no DB write | ✅ (demo) |
+| 23 | Request failure / missing `.env` | Distinct error box (not "not found", not empty) | ✅ A9 screenshots |
+| 24 | `npx tsc --noEmit` | No errors | ✅ |
+
+**Known limitations**
+- Images are external Unsplash URLs. If Unsplash is slow or blocked, the card falls back to the
+  first letter of the name. Owning the images (Supabase Storage) is a later topic.
+- Data is fetched when a screen mounts. A change in the DB appears after re-opening the screen
+  or reloading; there is no realtime or pull-to-refresh yet.
+- Search is still only a preview; it does not query the database.
+
 ## Screenshots & demo
+
+### Week 3 (A10, live Supabase data)
+
+| Home (live bestsellers) | Odd-count grid | Explore (live counts) |
+| --- | --- | --- |
+| <img src="docs/screenshots/week3/a10-home-bestsellers.png" width="220" alt="Home with live bestsellers" /> | <img src="docs/screenshots/week3/a10-odd-grid.png" width="220" alt="Stationery 7 items" /> | <img src="docs/screenshots/week3/a10-explore.png" width="220" alt="Explore live counts" /> |
+
+**A10 demo (40 s):** [docs/screenshots/week3/a10-demo.mp4](docs/screenshots/week3/a10-demo.mp4). It shows Home with live
+categories, the search preview, ADD on a bestseller, Late-Night Snacks from the DB, Back, the Lab Kits empty
+state, live Explore counts and `/category/999`. Recorded in the web build at phone size. On web, ADD's
+browser alert is shown as an on-page box, because native browser dialogs can't be recorded.
+
+### Week 1–2 (A1–A5)
 
 Captured at phone size (390 × 844) in the web build.
 

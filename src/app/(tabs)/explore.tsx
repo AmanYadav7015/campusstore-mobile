@@ -1,25 +1,72 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import StateMessage from '@/components/StateMessage';
 import { CampusColors as C } from '@/constants/campus';
-import { categories, type Category } from '@/data/categories';
-import { products } from '@/data/products';
+import type { Category } from '@/types/category';
+import { toCategory } from '@/utils/normalize';
+import { supabase, SUPABASE_NOT_CONFIGURED } from '../../../utils/supabase';
 
-// Explore tab: every category with its product count, plus a demo link
-// to an invalid category ID so the "not found" state is easy to test.
+type CategoryWithCount = Category & { count: number };
+
+// Explore tab: every category with its live product count, plus a demo link
+// to an unknown category ID so the "not found" state is easy to test.
 export default function ExploreScreen() {
   const router = useRouter();
+
+  const [rows, setRows] = useState<CategoryWithCount[]>([]);
+  const [loading, setLoading] = useState(supabase !== null);
+  const [error, setError] = useState(supabase ? '' : SUPABASE_NOT_CONFIGURED);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+
+    // products(count) asks PostgREST to count each category's products through
+    // the foreign key — one request, and RLS still hides unavailable products.
+    supabase
+      .from('category')
+      .select('id,name,image,products(count)')
+      .order('id', { ascending: true })
+      .then(({ data, error: requestError }) => {
+        if (!active) return;
+        if (requestError) {
+          setError(requestError.message);
+        } else {
+          setRows(
+            (data ?? []).map((row) => ({
+              ...toCategory(row),
+              count: Number(row.products?.[0]?.count ?? 0),
+            })),
+          );
+        }
+        setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
+
+  const retry = () => {
+    setLoading(true);
+    setError('');
+    setReloadKey((key) => key + 1);
+  };
+
+  const totalProducts = rows.reduce((sum, row) => sum + row.count, 0);
 
   const openCategory = (id: string) => {
     router.push({ pathname: '/category/[id]', params: { id } });
   };
 
-  const renderCategory = ({ item, index }: { item: Category; index: number }) => {
-    const count = products.filter((product) => product.categoryId === item.id).length;
+  const renderCategory = ({ item, index }: { item: CategoryWithCount; index: number }) => {
+    const count = item.count;
     return (
       <Animated.View entering={FadeInDown.delay(index * 70).duration(400)}>
         <Pressable
@@ -45,7 +92,7 @@ export default function ExploreScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <StatusBar style="dark" />
       <FlatList
-        data={categories}
+        data={loading || error ? [] : rows}
         keyExtractor={(item) => item.id}
         renderItem={renderCategory}
         contentContainerStyle={styles.listContent}
@@ -55,11 +102,11 @@ export default function ExploreScreen() {
             <Text style={styles.title}>Explore Campus</Text>
             <View style={styles.statsRow}>
               <View style={styles.stat}>
-                <Text style={styles.statNumber}>{categories.length}</Text>
+                <Text style={styles.statNumber}>{loading ? '–' : rows.length}</Text>
                 <Text style={styles.statLabel}>Categories</Text>
               </View>
               <View style={styles.stat}>
-                <Text style={styles.statNumber}>{products.length}</Text>
+                <Text style={styles.statNumber}>{loading ? '–' : totalProducts}</Text>
                 <Text style={styles.statLabel}>Products</Text>
               </View>
               <View style={styles.stat}>
@@ -69,13 +116,28 @@ export default function ExploreScreen() {
             </View>
           </View>
         }
+        ListEmptyComponent={
+          loading ? (
+            <StateMessage kind="loading" title="Loading categories…" />
+          ) : error ? (
+            <StateMessage
+              kind="error"
+              title="Couldn't load categories"
+              message={error}
+              actionLabel={supabase ? 'Try again' : undefined}
+              onAction={retry}
+            />
+          ) : (
+            <StateMessage kind="empty" title="No categories yet" />
+          )
+        }
         ListFooterComponent={
           <Pressable
             style={styles.demoLink}
             onPress={() => openCategory('999')}
             accessibilityRole="button"
           >
-            <Text style={styles.demoLinkText}>Test an invalid category (/category/999)</Text>
+            <Text style={styles.demoLinkText}>Test an unknown category ID (/category/999)</Text>
           </Pressable>
         }
       />

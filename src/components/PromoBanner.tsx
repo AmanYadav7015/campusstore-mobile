@@ -2,7 +2,7 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CampusColors as C } from '@/constants/campus';
-import type { Banner } from '@/data/banners';
+import type { Banner } from '@/constants/banners';
 
 type PromoBannerProps = {
   banner: Banner;

@@ -1,4 +1,6 @@
-// Promo banners for the Home carousel. Each banner opens a category.
+// Promo banners for the Home carousel (UI marketing content, NOT catalogue data).
+// Each banner links to a category by NAME; Home looks that name up in the
+// categories fetched from Supabase, so no database IDs are hard-coded here.
 export type Banner = {
   id: string;
   title: string;
@@ -6,7 +8,7 @@ export type Banner = {
   emoji: string;
   color: string;
   image: string;
-  categoryId: string;
+  categoryName: string;
 };
 
 const photo = (id: string) =>
@@ -20,7 +22,7 @@ export const banners: Banner[] = [
     emoji: '📚',
     color: '#4338CA',
     image: photo('1517971129774-8a2b38fa128e'),
-    categoryId: 'stationery',
+    categoryName: 'Stationery',
   },
   {
     id: 'b-snacks',
@@ -29,7 +31,7 @@ export const banners: Banner[] = [
     emoji: '🍿',
     color: '#C2410C',
     image: photo('1761321626747-a2da185beab3'),
-    categoryId: 'snacks',
+    categoryName: 'Late-Night Snacks',
   },
   {
     id: 'b-hostel',
@@ -38,6 +40,6 @@ export const banners: Banner[] = [
     emoji: '🛏️',
     color: '#0F766E',
     image: photo('1709805619372-40de3f158e83'),
-    categoryId: 'room-essentials',
+    categoryName: 'Hostel Room',
   },
 ];

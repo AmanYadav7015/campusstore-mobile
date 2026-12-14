@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   FlatList,
   Keyboard,
@@ -18,11 +18,13 @@ import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 import CategoryCard from '@/components/CategoryCard';
 import ProductCard from '@/components/ProductCard';
 import PromoBanner from '@/components/PromoBanner';
+import StateMessage from '@/components/StateMessage';
+import { banners, type Banner } from '@/constants/banners';
 import { CampusColors as C } from '@/constants/campus';
-import { banners, type Banner } from '@/data/banners';
-import { categories, type Category } from '@/data/categories';
 import { bestsellerIds, products } from '@/data/products';
+import type { Category } from '@/types/category';
 import { showCartComingSoon } from '@/utils/cart-alert';
+import { supabase, SUPABASE_NOT_CONFIGURED } from '../../../utils/supabase';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -33,6 +35,49 @@ export default function HomeScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const clearSearch = () => setSearchQuery('');
 
+  // A9: categories now come from Supabase instead of a local array.
+  const [categoryList, setCategoryList] = useState<Category[]>([]);
+  // Missing .env → show the configuration error straight away, no request.
+  const [loading, setLoading] = useState(supabase !== null);
+  const [error, setError] = useState(supabase ? '' : SUPABASE_NOT_CONFIGURED);
+  const [reloadKey, setReloadKey] = useState(0); // bump to fetch again after an error
+
+  useEffect(() => {
+    if (!supabase) return;
+
+    // Ignore a response that arrives after this screen unmounted / re-ran.
+    let active = true;
+
+    supabase
+      .from('category')
+      .select('id,name,image')
+      .order('id', { ascending: true })
+      .then(({ data, error: requestError }) => {
+        if (!active) return;
+        if (requestError) {
+          setError(requestError.message);
+          setCategoryList([]);
+        } else {
+          // bigint id → string, so it can be used as a route param.
+          setCategoryList(
+            (data ?? []).map((row) => ({ id: String(row.id), name: row.name, image: row.image })),
+          );
+        }
+        setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
+
+  const retry = () => {
+    setLoading(true);
+    setError('');
+    setReloadKey((key) => key + 1);
+  };
+
+  // A9 checkpoint: bestsellers still use the local product array (goes live in A10).
   const bestsellers = products.filter((product) => bestsellerIds.includes(product.id));
 
   // A3: category tap navigates to the single dynamic route /category/[id].
@@ -40,7 +85,11 @@ export default function HomeScreen() {
     router.push({ pathname: '/category/[id]', params: { id } });
   };
   const handleCategoryPress = (category: Category) => openCategory(category.id);
-  const handleBannerPress = (banner: Banner) => openCategory(banner.categoryId);
+  // Banners link by category NAME; resolve it against the fetched list.
+  const handleBannerPress = (banner: Banner) => {
+    const match = categoryList.find((category) => category.name === banner.categoryName);
+    if (match) openCategory(match.id);
+  };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -134,12 +183,29 @@ export default function HomeScreen() {
             <Text style={styles.sectionIntro}>
               Everything you need between lectures, labs and late-night study sessions.
             </Text>
+            {loading && <StateMessage kind="loading" title="Loading categories…" />}
+            {!loading && !!error && (
+              <StateMessage
+                kind="error"
+                title="Couldn't load categories"
+                message={error}
+                actionLabel={supabase ? 'Try again' : undefined}
+                onAction={retry}
+              />
+            )}
+            {!loading && !error && categoryList.length === 0 && (
+              <StateMessage
+                kind="empty"
+                title="No categories yet"
+                message="The campus store hasn't added any categories. Check back soon!"
+              />
+            )}
             <View style={styles.categoryGrid}>
-              {categories.map((category, index) => (
+              {categoryList.map((category, index) => (
                 <Animated.View
                   key={category.id}
                   style={styles.categoryWrapper}
-                  entering={FadeInDown.delay(150 + index * 70).duration(450)}
+                  entering={FadeInDown.delay(index * 70).duration(450)}
                 >
                   <CategoryCard category={category} onPress={handleCategoryPress} />
                 </Animated.View>

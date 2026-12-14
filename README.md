@@ -36,6 +36,7 @@ npx expo lint         # lint
 | assignment-6 | Own Supabase project `campusstore-aman`. `database/schema.sql`: `category` and `products` tables with identity PKs, `NOT NULL`, `UNIQUE` name, `numeric(10,2)` price with `CHECK (price >= 0)`, FK `products.category_id → category.id` (`ON DELETE RESTRICT`), RLS on. `database/constraint-tests.sql` proves bad rows are rejected. App unchanged (still local arrays). |
 | assignment-7 | `database/seed.sql`: 6 original campus categories + 33 products batch-inserted with category IDs **resolved by name** (never assumed), plus 1 product (Laundry Basket) added by hand in Table Editor. Re-runnable without duplicates. `database/queries.sql`: list all, filter by category, `ILIKE` search, price filter + sort, `JOIN`, `COUNT … GROUP BY` with `LEFT JOIN`, and a targeted `UPDATE … RETURNING`. |
 | assignment-8 | Read-only public Data API. `database/permissions.sql`: revoke everything, `GRANT SELECT` only to `anon`/`authenticated`, RLS `SELECT` policies (all categories; products where `is_available = true`), no write policies, plus verification queries. Postman collection in `database/postman/` (publishable key only); 22/22 assertions pass, guest PATCH/POST/DELETE are denied with `401 / 42501`, and toggling `is_available` hides and restores a product. |
+| assignment-9 | `@supabase/supabase-js` installed with `npx expo install`. Root `utils/supabase.ts` builds the client from `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_KEY`, or `null` when missing, so screens show a readable message instead of crashing. `.env.example` has blank values, and `.env` is git-ignored. `Category` type moved to `src/types/category.ts`. **Home fetches categories live** (`useEffect` once per mount, explicit `select('id,name,image')`, ids → strings, an `active` flag guards stale responses). It shows loading, error with **Try again**, and empty states using a reusable `StateMessage`. Banners link by category *name*. **Checkpoint:** the category screen, Explore and Bestsellers still use temporary local arrays whose ids are aligned with the real DB ids (7–12); A10 removes them. |
 
 ### Schema: one category → many products
 
@@ -91,6 +92,33 @@ Run order: `seed.sql` → `queries.sql` (one block at a time). Results:
 - The **database password** and **secret / service_role key** are never in the app, the repo or Postman, because they bypass those limits.
 - Postman: import `database/postman/CampusStore.postman_collection.json` and the example environment. Fill your own URL and publishable key in a *local* copy (`*.local.json` is git-ignored).
 - Evidence: [`database/evidence/a8-api-tests.md`](database/evidence/a8-api-tests.md).
+
+### Connect the app to your own Supabase project
+
+```bash
+cp .env.example .env        # .env is git-ignored
+# fill in from Dashboard → Project Settings → API Keys:
+#   EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+#   EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_...      (publishable key ONLY)
+npx expo start -c           # restart with a clean cache after changing .env
+```
+
+`EXPO_PUBLIC_*` values are compiled into the app bundle, so they are public by design. That is
+fine for the publishable key because the database only lets it read (A8).
+
+### A9 test evidence (Home, live categories)
+
+| State | How it was produced | Screenshot |
+| --- | --- | --- |
+| Live data | Renamed *Study Gear* → *Study Gear & Tech* in the DB, reloaded Home, no source edit; then renamed it back | [a9-live-edit.png](docs/screenshots/week3/a9-live-edit.png) |
+| Empty catalogue | Temporarily dropped the category `SELECT` policy (RLS → 0 rows), reloaded, restored the policy | [a9-empty.png](docs/screenshots/week3/a9-empty.png) |
+| Request error | Temporarily `REVOKE SELECT … FROM anon` → `permission denied`, then re-granted and pressed **Try again** | [a9-error.png](docs/screenshots/week3/a9-error.png) |
+| Missing config | Started Metro without `.env` | [a9-missing-config.png](docs/screenshots/week3/a9-missing-config.png) |
+
+<p align="center">
+  <img src="docs/screenshots/week3/a9-live-edit.png" width="220" alt="Live category rename" />
+  <img src="docs/screenshots/week3/a9-error.png" width="220" alt="Request error state" />
+</p>
 
 ## Navigation flow
 

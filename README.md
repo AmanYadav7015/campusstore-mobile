@@ -34,6 +34,7 @@ npx expo lint         # lint
 | Tag | What was added |
 | --- | --- |
 | assignment-6 | Own Supabase project `campusstore-aman`. `database/schema.sql`: `category` and `products` tables with identity PKs, `NOT NULL`, `UNIQUE` name, `numeric(10,2)` price with `CHECK (price >= 0)`, FK `products.category_id → category.id` (`ON DELETE RESTRICT`), RLS on. `database/constraint-tests.sql` proves bad rows are rejected. App unchanged (still local arrays). |
+| assignment-7 | `database/seed.sql`: 6 original campus categories + 33 products batch-inserted with category IDs **resolved by name** (never assumed), plus 1 product (Laundry Basket) added by hand in Table Editor. Re-runnable without duplicates. `database/queries.sql`: list all, filter by category, `ILIKE` search, price filter + sort, `JOIN`, `COUNT … GROUP BY` with `LEFT JOIN`, and a targeted `UPDATE … RETURNING`. |
 
 ### Schema: one category → many products
 
@@ -59,6 +60,23 @@ npx expo lint         # lint
 
 Run order in the SQL Editor of a **fresh** project: `schema.sql` → `constraint-tests.sql`.
 Evidence: [`database/evidence/a6-schema-tests.md`](database/evidence/a6-schema-tests.md).
+
+### Seeded catalogue
+
+| Category | Products | Note |
+| --- | ---: | --- |
+| Stationery | 7 | odd count → tests the grid's last row |
+| Late-Night Snacks | 8 | |
+| Study Gear | 6 | |
+| Bottles & Mugs | 6 | |
+| Hostel Room | 7 | 6 from seed + 1 manual Table Editor row |
+| Lab Kits | 0 | valid empty category |
+
+All 34 images are real Unsplash photos over HTTPS (no placeholders). In my project the
+generated category IDs are **7–12**, not 1–6, because the constraint tests consumed IDs 1–6.
+That is why nothing in the SQL or the app assumes IDs.
+Run order: `seed.sql` → `queries.sql` (one block at a time). Results:
+[`database/evidence/a7-query-results.md`](database/evidence/a7-query-results.md).
 
 ## Navigation flow
 

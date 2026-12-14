@@ -29,6 +29,37 @@ npx expo lint         # lint
 | assignment-5 | Two-column `FlatList` (`keyExtractor`, `numColumns={2}`, `columnWrapperStyle`), `ListHeaderComponent` with name and count, `ListEmptyComponent` for a valid empty category (**Lab Kits**), a separate not-found view, Explore tab listing categories with counts, image-load fallbacks. |
 | UI polish | Quick-commerce style redesign: real product photos (Unsplash), promo banner carousel, sticky search, "Campus Bestsellers" row, emoji illustrations for empty/not-found states, simple entry animations (`react-native-reanimated` `FadeInDown`/`ZoomIn`) and press feedback, phone-style bottom tab bar on web. |
 
+## Week 3 — Supabase backend (A6–A10)
+
+| Tag | What was added |
+| --- | --- |
+| assignment-6 | Own Supabase project `campusstore-aman`. `database/schema.sql`: `category` and `products` tables with identity PKs, `NOT NULL`, `UNIQUE` name, `numeric(10,2)` price with `CHECK (price >= 0)`, FK `products.category_id → category.id` (`ON DELETE RESTRICT`), RLS on. `database/constraint-tests.sql` proves bad rows are rejected. App unchanged (still local arrays). |
+
+### Schema: one category → many products
+
+```text
+ category                         products
+ ─────────────────────            ──────────────────────────────
+ id          bigint PK  ◄──┐      id            bigint PK (identity)
+ name        text UNIQUE   └───── category_id   bigint NOT NULL FK
+ image       text                 name          text
+ created_at  timestamptz          quantity      text   ("200 pages", "1 L")
+                                  price         numeric(10,2) CHECK >= 0
+                                  image         text
+                                  stock         int  DEFAULT 0 CHECK >= 0
+                                  is_available  bool DEFAULT true
+                                  is_bestseller bool DEFAULT false
+                                  created_at    timestamptz
+```
+
+- A category can have many products; each product belongs to exactly one category.
+- The foreign key rejects a product whose `category_id` does not exist, and `ON DELETE RESTRICT` stops a category from being deleted while products still point at it, so no orphans.
+- `price` is a number (₹ is added only in the UI); `quantity` is the pack size text, not inventory (`stock`).
+- RLS is enabled on both tables. With no policies yet, client roles see nothing.
+
+Run order in the SQL Editor of a **fresh** project: `schema.sql` → `constraint-tests.sql`.
+Evidence: [`database/evidence/a6-schema-tests.md`](database/evidence/a6-schema-tests.md).
+
 ## Navigation flow
 
 ```text

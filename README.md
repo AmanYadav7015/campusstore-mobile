@@ -35,6 +35,7 @@ npx expo lint         # lint
 | --- | --- |
 | assignment-6 | Own Supabase project `campusstore-aman`. `database/schema.sql`: `category` and `products` tables with identity PKs, `NOT NULL`, `UNIQUE` name, `numeric(10,2)` price with `CHECK (price >= 0)`, FK `products.category_id → category.id` (`ON DELETE RESTRICT`), RLS on. `database/constraint-tests.sql` proves bad rows are rejected. App unchanged (still local arrays). |
 | assignment-7 | `database/seed.sql`: 6 original campus categories + 33 products batch-inserted with category IDs **resolved by name** (never assumed), plus 1 product (Laundry Basket) added by hand in Table Editor. Re-runnable without duplicates. `database/queries.sql`: list all, filter by category, `ILIKE` search, price filter + sort, `JOIN`, `COUNT … GROUP BY` with `LEFT JOIN`, and a targeted `UPDATE … RETURNING`. |
+| assignment-8 | Read-only public Data API. `database/permissions.sql`: revoke everything, `GRANT SELECT` only to `anon`/`authenticated`, RLS `SELECT` policies (all categories; products where `is_available = true`), no write policies, plus verification queries. Postman collection in `database/postman/` (publishable key only); 22/22 assertions pass, guest PATCH/POST/DELETE are denied with `401 / 42501`, and toggling `is_available` hides and restores a product. |
 
 ### Schema: one category → many products
 
@@ -77,6 +78,19 @@ generated category IDs are **7–12**, not 1–6, because the constraint tests c
 That is why nothing in the SQL or the app assumes IDs.
 Run order: `seed.sql` → `queries.sql` (one block at a time). Results:
 [`database/evidence/a7-query-results.md`](database/evidence/a7-query-results.md).
+
+### Security model (A8)
+
+| Layer | Decides | CampusStore |
+| --- | --- | --- |
+| Data API exposure | whether `/rest/v1/<table>` is reachable | Data API on; auto-grant for new tables **off** |
+| GRANT | which operations a role may run | `anon`, `authenticated`: **SELECT only** |
+| RLS policy | which rows a SELECT can see | all categories; products with `is_available = true` |
+
+- The app ships only the **project URL** and **publishable key**. Requests made with it run as `anon`, which the database limits to reads.
+- The **database password** and **secret / service_role key** are never in the app, the repo or Postman, because they bypass those limits.
+- Postman: import `database/postman/CampusStore.postman_collection.json` and the example environment. Fill your own URL and publishable key in a *local* copy (`*.local.json` is git-ignored).
+- Evidence: [`database/evidence/a8-api-tests.md`](database/evidence/a8-api-tests.md).
 
 ## Navigation flow
 

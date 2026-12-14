@@ -30,8 +30,13 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
-.env*.local
+# local env files — real Supabase values live in .env and are never committed
+.env
+.env.*
+!.env.example
+
+# filled Postman environments (contain your keys)
+database/postman/*.local.json
 
 # typescript
 *.tsbuildinfo

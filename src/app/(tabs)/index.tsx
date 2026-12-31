@@ -126,10 +126,10 @@ export default function HomeScreen() {
               <Text style={styles.deliveryTime}>⚡ 15 minutes</Text>
               <Text style={styles.tagline}>Ready for your next class</Text>
             </View>
-            {/* Account entry: opens the signup / sign-in form. */}
+            {/* Account entry: opens the profile, which sends guests on to /signup. */}
             <Pressable
               style={styles.avatar}
-              onPress={() => router.push('/signup')}
+              onPress={() => router.push('/profile')}
               accessibilityRole="button"
               accessibilityLabel="Account"
             >

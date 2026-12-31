@@ -4,9 +4,11 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 
+import FloatingCartBar, { CART_BAR_SPACE } from '@/components/FloatingCartBar';
 import ProductCard from '@/components/ProductCard';
 import StateMessage from '@/components/StateMessage';
 import { CampusColors as C } from '@/constants/campus';
+import { useCart } from '@/context/CartContext';
 import type { Category } from '@/types/category';
 import type { Product } from '@/types/product';
 import {
@@ -31,6 +33,7 @@ type GridItem = { key: string; product: Product | null };
 
 export default function CategoryScreen() {
   const router = useRouter();
+  const { totalItems } = useCart();
 
   // Typed route param from /category/[id] — always a string, e.g. "7".
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -164,13 +167,13 @@ export default function CategoryScreen() {
   }
 
   return (
-    <>
+    <View style={styles.screen}>
       <StatusBar style="dark" />
       <Stack.Screen options={{ title: category.name }} />
       <FlatList
         style={styles.list}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, totalItems > 0 && { paddingBottom: 40 + CART_BAR_SPACE }]}
         data={gridItems}
         keyExtractor={(item) => item.key}
         numColumns={2}
@@ -224,11 +227,16 @@ export default function CategoryScreen() {
           </View>
         }
       />
-    </>
+      <FloatingCartBar />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: C.background,
+  },
   list: {
     flex: 1,
     backgroundColor: C.background,

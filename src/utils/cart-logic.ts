@@ -26,3 +26,21 @@ export function decrementItem(items: CartItem[], productId: string): CartItem[] 
     item.product.id === productId ? { ...item, count: item.count - 1 } : item,
   );
 }
+
+// Totals are DERIVED from the rows every time, never stored in state, so they
+// can't drift out of sync with the basket. Two units of one product are two
+// items but one row.
+export function getTotalItems(items: CartItem[]): number {
+  return items.reduce((sum, item) => sum + item.count, 0);
+}
+
+// Summed in paise (integers) and converted back, so 0.1 + 0.2 style float noise
+// never shows up in a bill.
+export function getTotalAmount(items: CartItem[]): number {
+  const paise = items.reduce((sum, item) => sum + Math.round(item.product.price * 100) * item.count, 0);
+  return paise / 100;
+}
+
+export function formatRupees(amount: number): string {
+  return `₹${amount.toFixed(2)}`;
+}

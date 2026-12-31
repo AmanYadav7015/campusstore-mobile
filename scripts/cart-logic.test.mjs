@@ -56,3 +56,37 @@ test('A12: five rapid functional adds after the first ADD end at 6', () => {
   for (let i = 0; i < 5; i += 1) cart = addItem(cart, product('1'));
   assert.equal(cart[0].count, 6);
 });
+
+import { formatRupees, getTotalAmount, getTotalItems } from '../src/utils/cart-logic.ts';
+
+const basket = (...entries) =>
+  entries.reduce((cart, [id, price, times]) => {
+    for (let i = 0; i < times; i += 1) cart = addItem(cart, product(id, `P${id}`, price));
+    return cart;
+  }, []);
+
+test('A13: two ₹50 notebooks and one ₹30 pen = 3 items, ₹130.00', () => {
+  const cart = basket(['1', 50, 2], ['2', 30, 1]);
+  assert.equal(cart.length, 2); // two rows, three units
+  assert.equal(getTotalItems(cart), 3);
+  assert.equal(formatRupees(getTotalAmount(cart)), '₹130.00');
+});
+
+test('A13: decreasing a notebook once gives 2 items, ₹80.00', () => {
+  const cart = decrementItem(basket(['1', 50, 2], ['2', 30, 1]), '1');
+  assert.equal(getTotalItems(cart), 2);
+  assert.equal(formatRupees(getTotalAmount(cart)), '₹80.00');
+});
+
+test('A13: removing every unit empties the basket (bar hides)', () => {
+  let cart = basket(['1', 50, 2]);
+  cart = decrementItem(decrementItem(cart, '1'), '1');
+  assert.equal(getTotalItems(cart), 0);
+  assert.equal(getTotalAmount(cart), 0);
+});
+
+test('A13: decimal prices do not pick up float noise', () => {
+  const cart = basket(['1', 0.1, 1], ['2', 0.2, 1]);
+  assert.equal(getTotalAmount(cart), 0.3);
+  assert.equal(formatRupees(getTotalAmount(basket(['1', 19.99, 3]))), '₹59.97');
+});

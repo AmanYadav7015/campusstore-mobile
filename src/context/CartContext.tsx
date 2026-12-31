@@ -2,10 +2,13 @@ import React, { createContext, useCallback, useContext, useMemo, useState } from
 
 import type { CartItem } from '@/types/cart';
 import type { Product } from '@/types/product';
-import { addItem, decrementItem } from '@/utils/cart-logic';
+import { addItem, decrementItem, getTotalAmount, getTotalItems } from '@/utils/cart-logic';
 
 type CartContextValue = {
   cartItems: CartItem[];
+  // Derived from cartItems on every render — there is no second copy to keep in sync.
+  totalItems: number;
+  totalAmount: number;
   // Add one unit: creates the row the first time, bumps its count afterwards.
   addToCart: (product: Product) => void;
   // How many units of this product are in the basket (0 when absent).
@@ -34,7 +37,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ cartItems, addToCart, getProductCount, decrementQuantity }),
+    () => ({
+      cartItems,
+      totalItems: getTotalItems(cartItems),
+      totalAmount: getTotalAmount(cartItems),
+      addToCart,
+      getProductCount,
+      decrementQuantity,
+    }),
     [cartItems, addToCart, getProductCount, decrementQuantity],
   );
 

@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import StateMessage from '@/components/StateMessage';
 import { CampusColors as C } from '@/constants/campus';
+import { useCart } from '@/context/CartContext';
 import { classifyAuthError, toProfileView, type ProfileView } from '@/utils/profile';
 import { supabase, SUPABASE_NOT_CONFIGURED } from '../../utils/supabase';
 
@@ -19,6 +20,7 @@ type ProfileState =
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { clearCart } = useCart();
   const [reloadKey, setReloadKey] = useState(0);
   const [state, setState] = useState<ProfileState>(
     supabase ? { status: 'loading' } : { status: 'no-client' },
@@ -77,6 +79,45 @@ export default function ProfileScreen() {
     };
   }, [reloadKey, router]);
 
+  // Re-check the session every time the screen comes back into focus (Back button,
+  // returning from another screen). The previous details are hidden while it checks,
+  // so a signed-out or switched account can never show stale data.
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false; // the mount effect already loads on first open
+        return;
+      }
+      if (supabase) setState({ status: 'loading' });
+      setReloadKey((key) => key + 1);
+    }, []),
+  );
+
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+
+  // Local-scope sign-out: removes this device's stored session. Only after the SDK
+  // confirms do we clear the basket and leave; on failure we stay and say so.
+  const signOut = async () => {
+    if (!supabase || signingOut) return;
+    setSigningOut(true);
+    setSignOutError('');
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
+      if (error) {
+        setSignOutError(error.message);
+        return;
+      }
+      clearCart();
+      router.replace('/signup');
+    } catch (err) {
+      setSignOutError(err instanceof Error ? err.message : 'Could not sign out. Try again.');
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
   const retry = () => {
     setState({ status: 'loading' });
     setReloadKey((key) => key + 1);
@@ -104,6 +145,20 @@ export default function ProfileScreen() {
           accessibilityRole="button"
         >
           <Text style={styles.homeText}>Back to Home</Text>
+        </Pressable>
+        {!!signOutError && (
+          <Text style={styles.signOutError} accessibilityRole="alert">
+            Couldn&apos;t sign out: {signOutError}
+          </Text>
+        )}
+        <Pressable
+          style={({ pressed }) => [styles.signOutButton, (pressed || signingOut) && styles.pressed]}
+          onPress={signOut}
+          disabled={signingOut}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: signingOut, busy: signingOut }}
+        >
+          <Text style={styles.signOutText}>{signingOut ? 'Signing out…' : 'Sign out'}</Text>
         </Pressable>
       </View>
     );
@@ -173,5 +228,16 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   homeText: { color: C.white, fontWeight: '800', fontSize: 15 },
+  signOutButton: {
+    marginTop: 12,
+    alignSelf: 'center',
+    borderWidth: 1.5,
+    borderColor: C.danger,
+    borderRadius: 12,
+    paddingHorizontal: 22,
+    paddingVertical: 11,
+  },
+  signOutText: { color: C.danger, fontWeight: '800', fontSize: 15 },
+  signOutError: { color: C.danger, fontSize: 13, fontWeight: '600', textAlign: 'center', marginTop: 12 },
   pressed: { opacity: 0.9, transform: [{ scale: 0.97 }] },
 });

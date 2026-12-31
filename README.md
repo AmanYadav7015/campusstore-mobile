@@ -88,6 +88,21 @@ getProductCount(productId)       // 0 when absent
 | Web bundle builds | `npx expo export --platform web` | Pass |
 | Navigation, floating bar placement, clear-confirm dialog, tab bar overlap, live Supabase catalogue (empty / invalid / network-error states) | Needs a device or emulator with `.env` | **Not run in this session; verify on a device before relying on it** |
 
+## Week 5 — Accounts (A16–A20)
+
+| Tag | What was added |
+| --- | --- |
+| assignment-16 | `src/app/signup.tsx`: one screen with a Sign in / Sign up switch, controlled inputs, `secureTextEntry`, email keyboard, keyboard-aware scrollable form. Rules live in `src/utils/auth-validation.ts` (name/email trimmed, password never trimmed, 8+ characters on signup, matching confirmation). Switching modes clears passwords and errors. |
+| assignment-17 | `signUp` (with `options.data.full_name`) and `signInWithPassword` through the existing `utils/supabase.ts`. Double-submit blocked with a ref, progress text, network errors caught, passwords cleared after success. `src/utils/auth-result.ts` only counts a response **with a session** as signed in; a user without a session shows a "confirmation required" message and never opens the profile. |
+| assignment-18 | `src/app/profile.tsx`: `getSession` (no session → `/signup`), then `getUser` for the server-confirmed identity. Shows name from `user_metadata.full_name`, email, initials, member-since date, with safe fallbacks. Distinct loading / not-configured / network (Retry) / expired-session (Sign In) states; effect cleanup prevents updates after unmount. Home 🎓 opens it. |
+| assignment-19 | Session persistence through the SDK's AsyncStorage adapter (native) with `persistSession` + `autoRefreshToken`; web keeps the SDK's default. `AppState` start/stop of token refresh in the root layout (listener removed on cleanup). **Sign out** uses `signOut({ scope: 'local' })`, is disabled while running, shows an error on failure, then clears the basket and replaces the route with `/signup`. The profile re-checks the session whenever it regains focus. Any `SIGNED_OUT` event also clears the basket. |
+
+### Session vs cart persistence (A19)
+
+- **Session persistence** is handled by the Supabase Auth client: it stores the session in AsyncStorage and refreshes the token. The app has no `isLoggedIn` flag of its own and writes no tokens or passwords anywhere else.
+- **Cart persistence** is a separate thing and does **not** exist: the basket is React state in memory (see the cart section), so it is empty after a cold restart, and it is deliberately cleared on sign-out so the next account never sees it.
+- **Limits of this setup.** AsyncStorage is unencrypted. It is acceptable for a classroom project but is **not** a complete production security solution (production apps would use hardware-backed secure storage). A client-side route guard is a UX convenience, not an access policy: real protection is Row Level Security in the database. `user_metadata` can be edited by the user, so it is used for display only.
+
 ### Schema: one category → many products
 
 ```text

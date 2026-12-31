@@ -10,7 +10,9 @@ type ProductCardProps = {
 };
 
 export default function ProductCard({ product }: ProductCardProps) {
-  const { addToCart } = useCart();
+  const { addToCart, decrementQuantity, getProductCount } = useCart();
+  // The count comes straight from the shared cart; the card keeps no count of its own.
+  const count = getProductCount(product.id);
   // If the photo fails to load (e.g. no internet), show the first letter instead.
   const [imageFailed, setImageFailed] = useState(false);
 
@@ -40,15 +42,44 @@ export default function ProductCard({ product }: ProductCardProps) {
 
       <View style={styles.footer}>
         <Text style={styles.price}>₹{product.price}</Text>
-        <Pressable
-          // Simple press feedback: the button shrinks a little while pressed.
-          style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
-          onPress={() => addToCart(product)}
-          accessibilityRole="button"
-          accessibilityLabel={`Add ${product.name}`}
-        >
-          <Text style={styles.addText}>ADD</Text>
-        </Pressable>
+        {count === 0 ? (
+          <Pressable
+            // Simple press feedback: the button shrinks a little while pressed.
+            style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
+            onPress={() => addToCart(product)}
+            accessibilityRole="button"
+            accessibilityLabel={`Add ${product.name}`}
+          >
+            <Text style={styles.addText}>ADD</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.stepper}>
+            <Pressable
+              style={({ pressed }) => [styles.stepButton, pressed && styles.stepButtonPressed]}
+              onPress={() => decrementQuantity(product.id)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`Decrease ${product.name}`}
+            >
+              <Text style={styles.stepText}>−</Text>
+            </Pressable>
+            <Text
+              style={styles.stepCount}
+              accessibilityLabel={`${count} of ${product.name} in cart`}
+            >
+              {count}
+            </Text>
+            <Pressable
+              style={({ pressed }) => [styles.stepButton, pressed && styles.stepButtonPressed]}
+              onPress={() => addToCart(product)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`Increase ${product.name}`}
+            >
+              <Text style={styles.stepText}>+</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -134,6 +165,33 @@ const styles = StyleSheet.create({
   addButtonPressed: {
     backgroundColor: '#DCFCE7',
     transform: [{ scale: 0.92 }],
+  },
+  // Compact minus / count / plus so it still fits a half-width card.
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.green,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  stepButton: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+  },
+  stepButtonPressed: {
+    backgroundColor: C.primaryDark,
+  },
+  stepText: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: C.white,
+  },
+  stepCount: {
+    minWidth: 18,
+    textAlign: 'center',
+    fontSize: 13,
+    fontWeight: '800',
+    color: C.white,
   },
   addText: {
     fontSize: 13,

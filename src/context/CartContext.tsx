@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useMemo, useState } from
 
 import type { CartItem } from '@/types/cart';
 import type { Product } from '@/types/product';
-import { addItem, decrementItem, getTotalAmount, getTotalItems } from '@/utils/cart-logic';
+import { addItem, decrementItem, getTotalAmount, getTotalItems, removeItem } from '@/utils/cart-logic';
 
 type CartContextValue = {
   cartItems: CartItem[];
@@ -15,6 +15,10 @@ type CartContextValue = {
   getProductCount: (productId: string) => number;
   // Remove one unit; the row disappears at zero. Unknown ids do nothing.
   decrementQuantity: (productId: string) => void;
+  // Delete a whole row, whatever its count.
+  removeFromCart: (productId: string) => void;
+  // Empty the basket.
+  clearCart: () => void;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -31,6 +35,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setCartItems((current) => decrementItem(current, productId));
   }, []);
 
+  const removeFromCart = useCallback((productId: string) => {
+    setCartItems((current) => removeItem(current, productId));
+  }, []);
+
+  const clearCart = useCallback(() => setCartItems([]), []);
+
   const getProductCount = useCallback(
     (productId: string) => cartItems.find((item) => item.product.id === productId)?.count ?? 0,
     [cartItems],
@@ -44,8 +54,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       addToCart,
       getProductCount,
       decrementQuantity,
+      removeFromCart,
+      clearCart,
     }),
-    [cartItems, addToCart, getProductCount, decrementQuantity],
+    [cartItems, addToCart, getProductCount, decrementQuantity, removeFromCart, clearCart],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

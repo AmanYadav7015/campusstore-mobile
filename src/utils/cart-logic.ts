@@ -36,6 +36,10 @@ export function getTotalItems(items: CartItem[]): number {
 
 // Summed in paise (integers) and converted back, so 0.1 + 0.2 style float noise
 // never shows up in a bill.
+export function getLineTotal(item: CartItem): number {
+  return (Math.round(item.product.price * 100) * item.count) / 100;
+}
+
 export function getTotalAmount(items: CartItem[]): number {
   const paise = items.reduce((sum, item) => sum + Math.round(item.product.price * 100) * item.count, 0);
   return paise / 100;
@@ -43,4 +47,10 @@ export function getTotalAmount(items: CartItem[]): number {
 
 export function formatRupees(amount: number): string {
   return `₹${amount.toFixed(2)}`;
+}
+
+// Drop one whole row regardless of its count. Unknown id → same array.
+export function removeItem(items: CartItem[], productId: string): CartItem[] {
+  if (!items.some((item) => item.product.id === productId)) return items;
+  return items.filter((item) => item.product.id !== productId);
 }

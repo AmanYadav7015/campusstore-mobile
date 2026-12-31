@@ -90,3 +90,24 @@ test('A13: decimal prices do not pick up float noise', () => {
   assert.equal(getTotalAmount(cart), 0.3);
   assert.equal(formatRupees(getTotalAmount(basket(['1', 19.99, 3]))), '₹59.97');
 });
+
+import { getLineTotal, removeItem } from '../src/utils/cart-logic.ts';
+
+test('A14: ₹80 × 2 and ₹25 × 3 = 5 units, 2 rows, ₹235.00', () => {
+  const cart = basket(['1', 80, 2], ['2', 25, 3]);
+  assert.equal(cart.length, 2);
+  assert.equal(getTotalItems(cart), 5);
+  assert.equal(formatRupees(getTotalAmount(cart)), '₹235.00');
+  assert.deepEqual(cart.map(getLineTotal), [160, 75]);
+});
+
+test('A14: removing the ₹80 row leaves ₹75.00 and the other row untouched', () => {
+  const cart = removeItem(basket(['1', 80, 2], ['2', 25, 3]), '1');
+  assert.deepEqual(cart.map((row) => row.product.id), ['2']);
+  assert.equal(formatRupees(getTotalAmount(cart)), '₹75.00');
+});
+
+test('A14: removing an unknown id returns the same array', () => {
+  const cart = basket(['1', 80, 1]);
+  assert.equal(removeItem(cart, 'nope'), cart);
+});

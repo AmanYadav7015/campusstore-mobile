@@ -19,16 +19,17 @@ import CategoryCard from '@/components/CategoryCard';
 import ProductCard from '@/components/ProductCard';
 import PromoBanner from '@/components/PromoBanner';
 import StateMessage from '@/components/StateMessage';
+import { useCart } from '@/context/CartContext';
 import { banners, type Banner } from '@/constants/banners';
 import { CampusColors as C } from '@/constants/campus';
 import type { Category } from '@/types/category';
 import type { Product } from '@/types/product';
-import { showCartComingSoon } from '@/utils/cart-alert';
 import { CATEGORY_COLUMNS, PRODUCT_COLUMNS, toCategory, toProduct } from '@/utils/normalize';
 import { supabase, SUPABASE_NOT_CONFIGURED } from '../../../utils/supabase';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { cartItems } = useCart();
   const { width } = useWindowDimensions();
   const bannerWidth = Math.min(width, 520) - 56;
 
@@ -123,6 +124,12 @@ export default function HomeScreen() {
               <Text style={styles.brand}>CAMPUSSTORE</Text>
               <Text style={styles.deliveryTime}>⚡ 15 minutes</Text>
               <Text style={styles.tagline}>Ready for your next class</Text>
+            </View>
+            {/* TEMPORARY (A11): visible cart count for testing; replaced by the floating bar in A13. */}
+            <View style={styles.debugCount} accessibilityLabel={`Cart rows: ${cartItems.length}`}>
+              <Text style={styles.debugCountText}>
+                🛒 {cartItems.reduce((sum, item) => sum + item.count, 0)}
+              </Text>
             </View>
             <View style={styles.avatar}>
               <Text style={styles.avatarEmoji}>🎓</Text>
@@ -250,7 +257,7 @@ export default function HomeScreen() {
                   style={styles.bestsellerCell}
                   entering={FadeInRight.delay(300 + index * 80).duration(450)}
                 >
-                  <ProductCard product={item} onAdd={showCartComingSoon} />
+                  <ProductCard product={item} />
                 </Animated.View>
               )}
             />
@@ -312,6 +319,18 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#C7D2FE',
     marginTop: 2,
+  },
+  debugCount: {
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginLeft: 12,
+  },
+  debugCountText: {
+    color: C.white,
+    fontWeight: '800',
+    fontSize: 13,
   },
   avatar: {
     width: 50,

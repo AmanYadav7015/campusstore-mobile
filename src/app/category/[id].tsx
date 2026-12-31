@@ -9,7 +9,6 @@ import StateMessage from '@/components/StateMessage';
 import { CampusColors as C } from '@/constants/campus';
 import type { Category } from '@/types/category';
 import type { Product } from '@/types/product';
-import { showCartComingSoon } from '@/utils/cart-alert';
 import {
   CATEGORY_COLUMNS,
   isDatabaseId,
@@ -182,7 +181,7 @@ export default function CategoryScreen() {
               style={styles.cell}
               entering={FadeInDown.delay(index * 60).duration(400)}
             >
-              <ProductCard product={item.product} onAdd={showCartComingSoon} />
+              <ProductCard product={item.product} />
             </Animated.View>
           ) : (
             <View style={styles.cell} accessibilityElementsHidden importantForAccessibility="no" />

@@ -2,14 +2,15 @@ import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CampusColors as C } from '@/constants/campus';
+import { useCart } from '@/context/CartContext';
 import type { Product } from '@/types/product';
 
 type ProductCardProps = {
   product: Product;
-  onAdd: (product: Product) => void;
 };
 
-export default function ProductCard({ product, onAdd }: ProductCardProps) {
+export default function ProductCard({ product }: ProductCardProps) {
+  const { addToCart } = useCart();
   // If the photo fails to load (e.g. no internet), show the first letter instead.
   const [imageFailed, setImageFailed] = useState(false);
 
@@ -42,7 +43,7 @@ export default function ProductCard({ product, onAdd }: ProductCardProps) {
         <Pressable
           // Simple press feedback: the button shrinks a little while pressed.
           style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
-          onPress={() => onAdd(product)}
+          onPress={() => addToCart(product)}
           accessibilityRole="button"
           accessibilityLabel={`Add ${product.name}`}
         >

@@ -18,6 +18,7 @@ npm install
 cp .env.example .env  # then fill in your Supabase URL + publishable key (see "Connect the app" below)
 npx expo start -c     # press i / a / w for iOS, Android or web
 npx tsc --noEmit      # typecheck
+npm test              # cart logic unit tests (Node's built-in runner, no extra deps)
 npx expo lint         # lint
 ```
 
@@ -41,6 +42,51 @@ npx expo lint         # lint
 | assignment-8 | Read-only public Data API. `database/permissions.sql`: revoke everything, `GRANT SELECT` only to `anon`/`authenticated`, RLS `SELECT` policies (all categories; products where `is_available = true`), no write policies, plus verification queries. Postman collection in `database/postman/` (publishable key only); 22/22 assertions pass, guest PATCH/POST/DELETE are denied with `401 / 42501`, and toggling `is_available` hides and restores a product. |
 | assignment-9 | `@supabase/supabase-js` installed with `npx expo install`. Root `utils/supabase.ts` builds the client from `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_KEY`, or `null` when missing, so screens show a readable message instead of crashing. `.env.example` has blank values, and `.env` is git-ignored. `Category` type moved to `src/types/category.ts`. **Home fetches categories live** (`useEffect` once per mount, explicit `select('id,name,image')`, ids → strings, an `active` flag guards stale responses). It shows loading, error with **Try again**, and empty states using a reusable `StateMessage`. Banners link by category *name*. **Checkpoint:** the category screen, Explore and Bestsellers still use temporary local arrays whose ids are aligned with the real DB ids (7–12); A10 removes them. |
 | assignment-10 | Live product catalogue. `Product` moved to `src/types/product.ts` with `category_id`. `category/[id].tsx` reads the route id and runs `Promise.all` of `category … eq('id').maybeSingle()` and `products … eq('category_id')`, both filtered on the server. It re-fetches when the id changes and ignores stale responses. It has four distinct states: loading, request error (with retry), *Category not found* (unknown or non-numeric id) and a valid empty category. Ids are normalised to strings and price with `Number()` (`src/utils/normalize.ts`). The odd-count grid gets a **layout-only spacer cell**, which is never sent to the DB and is excluded from the header count. Home bestsellers (`is_bestseller`) and Explore counts (`products(count)`) are live too. **`src/data/` deleted**, so every category and product now comes from Supabase. ADD is still only an alert. |
+
+## Week 4 — Shared cart (A11–A15)
+
+| Tag | What was added |
+| --- | --- |
+| assignment-11 | `src/types/cart.ts` (`CartItem = { product, count }`), `src/context/CartContext.tsx` with `CartProvider` and `useCart`, mounted **once** around the root `Stack` in `src/app/_layout.tsx`. `addToCart` and `getProductCount`, using `Product.id` as identity. `ProductCard` calls the real action; the placeholder alert (`cart-alert.ts`) is deleted. |
+| assignment-12 | `ProductCard` shows **ADD** when the shared count is 0, otherwise **− count +**. `decrementQuantity` removes the row at zero and ignores unknown ids. The card keeps no count of its own; buttons have accessibility labels. |
+| assignment-13 | `totalItems` and `totalAmount` derived with `reduce` (never stored). `FloatingCartBar` (hidden when empty) on Home and category screens, with reserved bottom space. `View Cart` opens `/cart`. |
+| assignment-14 | Real `/cart` screen: `FlatList` keyed by product id, `CartRow` (image, name, package size, unit price, count, line total), plus/minus, `removeFromCart`, `clearCart` behind a confirmation, footer totals, empty state with **Start Shopping**. |
+| assignment-15 | Hardening: `addItem` refuses a product whose price is not a finite, non-negative number (a bad row would otherwise make every total `NaN`). Documentation and regression matrix below. |
+
+### Cart state shape and action contracts
+
+```ts
+type CartItem = { product: Product; count: number };   // one row per product id
+// CartContext value
+cartItems: CartItem[]            // the ONLY stored cart state
+totalItems: number               // derived: sum of count
+totalAmount: number              // derived: sum of price × count (computed in paise)
+addToCart(product)               // +1; creates the row on first add
+decrementQuantity(productId)     // −1; row removed at 0; unknown id → no-op
+removeFromCart(productId)        // delete the row; unknown id → no-op
+clearCart()                      // empty basket
+getProductCount(productId)       // 0 when absent
+```
+
+- **Package quantity ≠ selected count.** `product.quantity` (`"500 ml"`, `"200 pages"`) is a label from the catalogue. `CartItem.count` is how many the shopper picked. Two 500 ml bottles is `count: 2`, never 1000.
+- **One source of truth.** `ProductCard`, `FloatingCartBar`, `CartRow` and the cart footer all read the same `cartItems`. Totals are derived on every render, so they can't drift. Every update is a functional `setCartItems(current => …)` over pure helpers in `src/utils/cart-logic.ts`, so rapid taps don't lose counts.
+- **Why the cart resets after a cold restart.** It lives in React state inside `CartProvider`, which is memory only. Closing the app destroys the JS runtime. Persisting the cart is out of scope for this stage. Cart actions only change local state; they never write to Supabase, so the catalogue tables are untouched.
+
+### Regression matrix (what was actually run)
+
+| Case | How | Result |
+| --- | --- | --- |
+| Same product twice → one row, count 2 | `npm test` (A11) | Pass |
+| Same name, different id → two rows | `npm test` (A11) | Pass |
+| Add never mutates old state | `npm test` (A11) | Pass |
+| ADD → + → − → − back to ADD; unknown id no-op; five rapid adds → 6 | `npm test` (A12) | Pass |
+| ₹50×2 + ₹30 → 3 items ₹130.00; minus one → 2 items ₹80.00; remove all → 0 | `npm test` (A13) | Pass |
+| ₹80×2 + ₹25×3 → 5 units, 2 rows, ₹235.00; remove ₹80 row → ₹75.00 | `npm test` (A14) | Pass |
+| NaN / negative price refused, totals stay numeric (**robustness fix, A15**) | `npm test` (A15) | Pass |
+| Clear then re-add works | `npm test` (A15) | Pass |
+| TypeScript | `npx tsc --noEmit` | Pass |
+| Web bundle builds | `npx expo export --platform web` | Pass |
+| Navigation, floating bar placement, clear-confirm dialog, tab bar overlap, live Supabase catalogue (empty / invalid / network-error states) | Needs a device or emulator with `.env` | **Not run in this session; verify on a device before relying on it** |
 
 ### Schema: one category → many products
 

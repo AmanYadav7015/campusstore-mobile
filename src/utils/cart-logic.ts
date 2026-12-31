@@ -8,6 +8,9 @@ import type { Product } from '@/types/product';
 // Add one unit: append a row the first time, bump its count afterwards.
 // Identity is Product.id, never the display name.
 export function addItem(items: CartItem[], product: Product): CartItem[] {
+  // Robustness (A15): a product whose price isn't a usable number (e.g. a bad
+  // row that normalised to NaN) would turn every total into NaN, so it is refused.
+  if (!Number.isFinite(product.price) || product.price < 0) return items;
   if (!items.some((item) => item.product.id === product.id)) {
     return [...items, { product, count: 1 }];
   }

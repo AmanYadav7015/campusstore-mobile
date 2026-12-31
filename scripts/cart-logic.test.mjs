@@ -111,3 +111,28 @@ test('A14: removing an unknown id returns the same array', () => {
   const cart = basket(['1', 80, 1]);
   assert.equal(removeItem(cart, 'nope'), cart);
 });
+
+test('A15: a product with a NaN or negative price is refused, totals stay numeric', () => {
+  let cart = addItem([], product('1', 'Good', 40));
+  cart = addItem(cart, product('2', 'Bad', Number.NaN));
+  cart = addItem(cart, product('3', 'Negative', -5));
+  assert.deepEqual(cart.map((row) => row.product.id), ['1']);
+  assert.equal(getTotalAmount(cart), 40);
+});
+
+test('A15: clearing then re-adding works (a fresh basket, no stale rows)', () => {
+  let cart = basket(['1', 50, 2]);
+  cart = []; // what clearCart() sets
+  cart = addItem(cart, product('1'));
+  assert.equal(getTotalItems(cart), 1);
+});
+
+test('A15: one product id traced through add, decrement, total, remove', () => {
+  let cart = addItem(addItem([], product('7', 'Pen', 30)), product('7', 'Pen', 30));
+  assert.equal(getTotalItems(cart), 2);
+  assert.equal(getTotalAmount(cart), 60);
+  cart = decrementItem(cart, '7');
+  assert.equal(getTotalAmount(cart), 30);
+  cart = removeItem(cart, '7');
+  assert.equal(getTotalItems(cart), 0);
+});

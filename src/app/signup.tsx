@@ -1,5 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,11 +14,13 @@ import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { CampusColors as C } from '@/constants/campus';
+import { interpretAuthResponse, NETWORK_ERROR_MESSAGE } from '@/utils/auth-result';
 import {
   validateAuthForm,
   type AuthFormErrors,
   type AuthMode,
 } from '@/utils/auth-validation';
+import { supabase, SUPABASE_NOT_CONFIGURED } from '../../utils/supabase';
 
 export default function SignupScreen() {
   const router = useRouter();
@@ -29,6 +32,17 @@ export default function SignupScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errors, setErrors] = useState<AuthFormErrors>({});
   const [message, setMessage] = useState('');
+  const [messageIsError, setMessageIsError] = useState(false);
+  const [pending, setPending] = useState(false);
+  // A ref blocks a second press in the same tick, before `pending` has re-rendered.
+  const inFlight = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const emailRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -45,20 +59,57 @@ export default function SignupScreen() {
     setConfirmPassword('');
     setErrors({});
     setMessage('');
+    setMessageIsError(false);
   };
 
-  const submit = () => {
-    setMessage('');
+  const showMessage = (text: string, isError: boolean) => {
+    setMessage(text);
+    setMessageIsError(isError);
+  };
+
+  const submit = async () => {
+    if (inFlight.current) return; // duplicate press while a request is running
+    showMessage('', false);
     const found = validateAuthForm(mode, { fullName, email, password, confirmPassword });
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
-    // A16: validation only. Nothing is sent anywhere and nobody is signed in yet.
-    setMessage(
-      isSignup
-        ? 'Form looks valid. Account creation is connected in the next step.'
-        : 'Form looks valid. Signing in is connected in the next step.',
-    );
+    if (!supabase) {
+      showMessage(SUPABASE_NOT_CONFIGURED, true);
+      return;
+    }
+    const client = supabase;
+
+    inFlight.current = true;
+    setPending(true);
+    try {
+      // Name and email are trimmed; the password goes through exactly as typed.
+      // Passwords are sent only to Supabase Auth, never stored in our own tables.
+      const response = isSignup
+        ? await client.auth.signUp({
+            email: email.trim(),
+            password,
+            options: { data: { full_name: fullName.trim() } },
+          })
+        : await client.auth.signInWithPassword({ email: email.trim(), password });
+
+      if (!mounted.current) return;
+      const outcome = interpretAuthResponse(mode, response);
+
+      if (outcome.kind === 'signed-in') {
+        setPassword('');
+        setConfirmPassword('');
+        router.replace('/profile');
+      } else {
+        // 'error' and 'no-session' both stay on this screen; neither opens the profile.
+        showMessage(outcome.message, outcome.kind === 'error');
+      }
+    } catch {
+      if (mounted.current) showMessage(NETWORK_ERROR_MESSAGE, true);
+    } finally {
+      inFlight.current = false;
+      if (mounted.current) setPending(false);
+    }
   };
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -150,7 +201,7 @@ export default function SignupScreen() {
               autoComplete={isSignup ? 'new-password' : 'current-password'}
               textContentType={isSignup ? 'newPassword' : 'password'}
               returnKeyType={isSignup ? 'next' : 'done'}
-              onSubmitEditing={() => (isSignup ? confirmRef.current?.focus() : submit())}
+              onSubmitEditing={() => (isSignup ? confirmRef.current?.focus() : void submit())}
               accessibilityLabel="Password"
             />
           </Field>
@@ -170,24 +221,37 @@ export default function SignupScreen() {
                 autoComplete="new-password"
                 textContentType="newPassword"
                 returnKeyType="done"
-                onSubmitEditing={submit}
+                onSubmitEditing={() => void submit()}
                 accessibilityLabel="Confirm password"
               />
             </Field>
           )}
 
           {!!message && (
-            <Text style={styles.message} accessibilityLiveRegion="polite">
+            <Text
+              style={[styles.message, messageIsError && styles.messageError]}
+              accessibilityRole={messageIsError ? 'alert' : undefined}
+              accessibilityLiveRegion="polite"
+            >
               {message}
             </Text>
           )}
 
           <Pressable
-            style={({ pressed }) => [styles.submit, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.submit, (pressed || pending) && styles.pressed]}
             onPress={submit}
+            disabled={pending}
             accessibilityRole="button"
+            accessibilityState={{ disabled: pending, busy: pending }}
           >
-            <Text style={styles.submitText}>{isSignup ? 'Create account' : 'Sign in'}</Text>
+            {pending ? (
+              <View style={styles.pendingRow}>
+                <ActivityIndicator color={C.white} />
+                <Text style={styles.submitText}>{isSignup ? 'Creating account…' : 'Signing in…'}</Text>
+              </View>
+            ) : (
+              <Text style={styles.submitText}>{isSignup ? 'Create account' : 'Sign in'}</Text>
+            )}
           </Pressable>
 
           <Pressable onPress={goBack} style={styles.backLink} accessibilityRole="button">
@@ -259,6 +323,8 @@ const styles = StyleSheet.create({
   inputError: { borderColor: C.danger, backgroundColor: C.dangerSoft },
   error: { fontSize: 12, color: C.danger, marginTop: 5, fontWeight: '600' },
   message: { fontSize: 13, color: C.green, fontWeight: '700', marginTop: 14 },
+  messageError: { color: C.danger },
+  pendingRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   submit: {
     marginTop: 18,
     backgroundColor: C.primary,

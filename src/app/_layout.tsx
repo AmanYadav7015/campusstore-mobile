@@ -27,6 +27,7 @@ export default function RootLayout() {
           />
           <Stack.Screen name="cart" options={{ title: 'Your Cart', headerBackTitle: 'Back' }} />
           <Stack.Screen name="signup" options={{ title: 'Account', headerBackTitle: 'Back' }} />
+          <Stack.Screen name="profile" options={{ title: 'Profile', headerBackTitle: 'Back' }} />
         </Stack>
       </CartProvider>
     </ThemeProvider>

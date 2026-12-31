@@ -96,12 +96,77 @@ getProductCount(productId)       // 0 when absent
 | assignment-17 | `signUp` (with `options.data.full_name`) and `signInWithPassword` through the existing `utils/supabase.ts`. Double-submit blocked with a ref, progress text, network errors caught, passwords cleared after success. `src/utils/auth-result.ts` only counts a response **with a session** as signed in; a user without a session shows a "confirmation required" message and never opens the profile. |
 | assignment-18 | `src/app/profile.tsx`: `getSession` (no session → `/signup`), then `getUser` for the server-confirmed identity. Shows name from `user_metadata.full_name`, email, initials, member-since date, with safe fallbacks. Distinct loading / not-configured / network (Retry) / expired-session (Sign In) states; effect cleanup prevents updates after unmount. Home 🎓 opens it. |
 | assignment-19 | Session persistence through the SDK's AsyncStorage adapter (native) with `persistSession` + `autoRefreshToken`; web keeps the SDK's default. `AppState` start/stop of token refresh in the root layout (listener removed on cleanup). **Sign out** uses `signOut({ scope: 'local' })`, is disabled while running, shows an error on failure, then clears the basket and replaces the route with `/signup`. The profile re-checks the session whenever it regains focus. Any `SIGNED_OUT` event also clears the basket. |
+| assignment-20 | Integration and documentation: setup, navigation/state diagram, auth flow, test matrix and known limitations below. `database/permissions.sql` already grants `anon` **and** `authenticated` SELECT only, with no write policies, so no schema change was needed. |
 
 ### Session vs cart persistence (A19)
 
 - **Session persistence** is handled by the Supabase Auth client: it stores the session in AsyncStorage and refreshes the token. The app has no `isLoggedIn` flag of its own and writes no tokens or passwords anywhere else.
 - **Cart persistence** is a separate thing and does **not** exist: the basket is React state in memory (see the cart section), so it is empty after a cold restart, and it is deliberately cleared on sign-out so the next account never sees it.
 - **Limits of this setup.** AsyncStorage is unencrypted. It is acceptable for a classroom project but is **not** a complete production security solution (production apps would use hardware-backed secure storage). A client-side route guard is a UX convenience, not an access policy: real protection is Row Level Security in the database. `user_metadata` can be edited by the user, so it is used for display only.
+
+### Setup for a new developer (A20)
+
+1. `npm install`
+2. Create **your own** Supabase project (use a separate development project, not production).
+3. In the SQL editor run, in order: `database/schema.sql`, `database/seed.sql`, `database/permissions.sql`.
+4. `cp .env.example .env` and fill in your project URL and **publishable** key (Dashboard → Project Settings → API). Never put a secret / `service_role` key or the database password in the app.
+5. Auth → Providers → Email: for classroom testing you may turn **Confirm email** off so signup returns a session immediately. Never do this on a production project. If confirmation stays on, signup shows a "confirm your email" message and the profile stays locked.
+6. `npx expo start -c`, then press `i` / `a` / `w`.
+
+`.env` is git-ignored; `.env.example` holds blank placeholders only.
+
+### Navigation and state
+
+```text
+RootLayout
+ └─ ThemeProvider
+     └─ CartProvider          ← cartItems (the only cart state); totals derived
+         ├─ AuthLifecycle      ← native AppState token refresh; SIGNED_OUT → clearCart()
+         └─ Stack
+             ├─ (tabs) Home · Explore        ← ProductCard + FloatingCartBar read the cart
+             ├─ category/[id]                ← ProductCard + FloatingCartBar
+             ├─ cart                         ← CartRow list, totals footer, clear (confirmed)
+             ├─ signup                       ← Sign in / Sign up form
+             └─ profile                      ← session guard (guest → /signup), sign out
+```
+
+### Auth flow
+
+```text
+Home 🎓 ─► /profile ─ getSession ─┬─ none ─────────────► replace('/signup')   (no private UI rendered)
+                                  └─ session ─ getUser ─┬─ ok ────────► show name / email / initials / date
+                                                        ├─ network ───► "Couldn't reach the server" + Retry
+                                                        └─ rejected ──► "Session expired" + Sign In
+/signup ─ validate ─ signUp | signInWithPassword ─┬─ error ───────► message, stay
+                                                  ├─ no session ──► "confirm your email" message, stay
+                                                  └─ session ─────► replace('/profile')
+/profile ─ Sign out ─ signOut({ scope: 'local' }) ─┬─ error ─► message, stay signed in
+                                                   └─ ok ────► clearCart() → replace('/signup')
+```
+
+### Test matrix (A16–A20): observed results only
+
+| Case | How | Result |
+| --- | --- | --- |
+| Blank / malformed email blocked; email trimmed | `npm test` (`auth-validation`) | Pass |
+| Short (7) vs valid (8) signup password; mismatched / empty confirmation | `npm test` | Pass |
+| Password never trimmed; sign-in has no confirmation or name rule | `npm test` | Pass |
+| Session response = signed in; user **without** session = not signed in; SDK error never signs in | `npm test` (`auth-result`, fake responses) | Pass |
+| Name fallback, initials, missing/garbage date, network-vs-expired classification | `npm test` (`profile`) | Pass |
+| Cart rules (add, decrement, remove, totals, invalid price) | `npm test` (`cart-logic`) | Pass |
+| TypeScript | `npx tsc --noEmit` | Pass |
+| Web bundle builds | `npx expo export --platform web` | Pass |
+| Catalogue grants: `anon` and `authenticated` are SELECT-only | `database/permissions.sql` check (c) | Defined in SQL; **re-run it in your project and record the output** |
+| Real signup/sign-in, wrong password, offline, restart persistence, two-account logout isolation, floating bar placement, live catalogue, invalid category | Needs a device/emulator and a Supabase project | **Not run in this session. No screenshots or demo are included, because none were captured** |
+
+### Known limitations
+
+- The cart is memory only (resets on a cold restart) and there is no checkout, order or payment.
+- No email verification, password reset or OTP.
+- AsyncStorage is not encrypted; production apps should use secure storage.
+- Route guards are UX only; data protection relies on RLS and grants.
+- The automated tests cover the pure logic (cart, validation, auth-response interpretation, profile helpers). The screens themselves still need on-device testing.
+- Final 60–90 second demo video: **not recorded yet.**
 
 ### Schema: one category → many products
 
